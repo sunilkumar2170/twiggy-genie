@@ -1,0 +1,16 @@
+fastapi>=0.115,<1
+uvicorn[standard]
+pydantic-settings
+sqlalchemy>=2.0,<2.1
+psycopg[binary]>=3.2
+alembic
+pgvector
+PyJWT[crypto]
+httpx
+langsmith
+langgraph
+google-genai
+mcp
+pytest
+pytest-asyncio
+ruff

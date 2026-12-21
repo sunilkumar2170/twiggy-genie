@@ -1,0 +1,2 @@
+-c requirements.txt
+sentence-transformers>=5,<6
