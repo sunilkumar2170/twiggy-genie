@@ -1,0 +1,32 @@
+services:
+  - type: web
+    name: twiggy-genie-api
+    runtime: docker
+    plan: free
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: .
+    autoDeployTrigger: off
+    healthCheckPath: /health/ready
+    envVars:
+      - key: APP_ENV
+        value: production
+      - key: DATABASE_URL
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GEMINI_MODEL
+        value: gemini-3.1-flash-lite
+      - key: MCP_PUBLIC_HOST
+        sync: false
+      - key: FRONTEND_URL
+        sync: false
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_PUBLISHABLE_KEY
+        sync: false
+      - key: EVAL_TOKEN_SECRET
+        generateValue: true
+      - key: EMBEDDING_PROVIDER
+        value: catalogue
+      - key: LANGSMITH_TRACING
+        value: "false"
