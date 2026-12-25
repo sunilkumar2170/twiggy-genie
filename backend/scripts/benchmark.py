@@ -54,10 +54,9 @@ async def main():
 
     async def measured(scope, receive, send):
         async def capture(message):
-            if message["type"] == "http.response.body" and message.get("body", b"").startswith(
-                b"data: "
-            ):
-                e = json.loads(message["body"][6:])
+            payload = message.get("body", b"")
+            if message["type"] == "http.response.body" and payload.startswith(b"data: "):
+                e = json.loads(payload[6:])
                 for key in ("progress", "tool", "choice", "message"):
                     if key in e:
                         events.setdefault(key, round((time.perf_counter() - start) * 1000, 1))

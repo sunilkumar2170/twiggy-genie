@@ -4,6 +4,7 @@ import asyncio
 import random
 import re
 import time
+from collections import OrderedDict
 from typing import Literal, TypedDict
 
 from langgraph.graph import END, START, StateGraph
@@ -26,6 +27,7 @@ class Intent(BaseModel):
 
 
 class State(TypedDict, total=False):
+    reuse: bool
     provider: str
     tokens: dict
     text: str
@@ -53,6 +55,7 @@ def constrain(intent: Intent, text: str):
 
 
 gate = asyncio.Semaphore(2)
+extractions: OrderedDict[tuple[str, str], tuple[float, Intent]] = OrderedDict()
 cooldown = 0.0
 reason = ""
 
@@ -128,6 +131,13 @@ async def parse(state: State):
     provider = "local"
     tokens = {}
     if clean and settings.gemini_enabled and settings.gemini_api_key.get_secret_value():
+        # Only sanitized menu vocabulary and typed suggestions are reusable.
+        # Recompute restrictions for the current prompt and account every time.
+        key = (settings.gemini_model, clean)
+        cached = extractions.get(key) if state.get("reuse") else None
+        if cached and time.monotonic() < cached[0]:
+            extractions.move_to_end(key)
+            return {"filters": constrain(cached[1], prompt), "tokens": {}, "provider": "cache"}
         async with gate:
             for attempt in range(3):
                 if time.monotonic() < cooldown:
@@ -135,6 +145,11 @@ async def parse(state: State):
                     break
                 try:
                     intent = await extract(clean, attempt, tokens)
+                    if state.get("reuse"):
+                        extractions[key] = (time.monotonic() + 300, intent)
+                        extractions.move_to_end(key)
+                        if len(extractions) > 128:
+                            extractions.popitem(last=False)
                     provider = "gemini"
                     break
                 except Exception as exc:

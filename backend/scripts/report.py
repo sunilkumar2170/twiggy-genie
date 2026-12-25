@@ -59,7 +59,9 @@ def publish(folder, rows):
     model = sum(x["provider"] == "gemini" for x in rows)
     cost = (
         f"${sum(costs):.6f} / ${sum(costs) / n:.6f}"
-        if costs and len(costs) == model and all(x["provider"] in ("local", "gemini") for x in rows)
+        if costs
+        and len(costs) == model
+        and all(x["provider"] in ("local", "gemini", "cache") for x in rows)
         else "Unknown"
     )
     summary = f"**{passed}/{n} ({100 * passed / n:.1f}%)** passed, compared with **17/40** in the saved baseline. The new grader also checks relevance, quantity, ETA and catalogue facts. {model} turns used a successful Gemini extraction."

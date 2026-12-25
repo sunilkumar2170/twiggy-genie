@@ -409,7 +409,10 @@ class Dialogue:
         ):
             state = {"filters": {}, "provider": "local", "tokens": {}}
         else:
-            state = await parse({"text": q})
+            try:
+                state = await asyncio.wait_for(parse({"text": q, "reuse": True}), 6)
+            except TimeoutError:
+                state = {"filters": {}, "provider": "timeout", "tokens": {}}
         self.out.update(provider=state["provider"], tokens=state["tokens"])
         f = dict(alternative) if alternative else grounded(q, state["filters"])
         f.update(
@@ -503,7 +506,7 @@ class Dialogue:
             if len(choices) == 3:
                 break
         if not choices:
-            warning = " Orders above ₹2,000 require a second approval." if qty > 1 else ""
+            warning = ""
             # Offer a grounded alternative without silently switching the requested
             # restaurant or dish. Only a new user request may select it.
             question = " Which alternative should I check?"
@@ -514,8 +517,13 @@ class Dialogue:
                 if " " in f["dish_name"]:
                     broader["dish_name"] = f["dish_name"].split()[-1]
                 nearby = await self.invoke("search_restaurants", filters=broader)
+                if not nearby["items"] and broader["dish_name"]:
+                    broader["dish_name"] = ""
+                    nearby = await self.invoke("search_restaurants", filters=broader)
                 if nearby["items"]:
                     alt = nearby["items"][0]
+                    if alt["price"] * qty > 2000:
+                        warning = " Orders above ₹2,000 require a second approval."
                     question = (
                         f" Would you like to see {broader['dish_name'] or alt['cuisine']} options"
                         f" from {alt['name']} for {qty} portion{'s' if qty != 1 else ''} instead?"
