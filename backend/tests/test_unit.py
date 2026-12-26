@@ -240,6 +240,14 @@ def test_food_only_provider_and_hindi():
     assert f["max_price"] == 250 and f["min_spice"] == 4 and f["diet"] == "veg"
 
 
+def test_restaurant_name_does_not_filter_dishes():
+    from app.agent.vocabulary import grounded
+
+    filters = grounded("order from Chaat Point 23", {})
+    assert filters["restaurant_name"] == "chaat point 23" and not filters["dish_name"]
+    assert grounded("idli from Dosa Darbar 58", {})["dish_name"] == "idli"
+
+
 @pytest.mark.parametrize(
     ("code", "attempts"), [(400, 1), (401, 1), (403, 1), (404, 1), (429, 1), (503, 3)]
 )

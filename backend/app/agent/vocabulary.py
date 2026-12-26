@@ -71,6 +71,10 @@ def grounded(text, model):
     q = re.sub(r"\bbiryanis\b", "biryani", text.lower())
     parsed = constraints(q)
     q = re.sub(r"\b(?:no|without|avoid|allergic to)\s+\w+\b", "", q)
+    # A restaurant's name can contain a dish it does not serve.
+    place = re.search(r"\bfrom (?:the )?([a-z][a-z &'-]{1,48}?\s+\d{1,3})\b", q)
+    if place:
+        q = q[: place.start()] + " " + q[place.end() :]
 
     def match(items):
         return next(
@@ -94,7 +98,6 @@ def grounded(text, model):
         suggested = model.get("cuisine", "").lower()
         if suggested in CUISINES and suggested in q:
             cuisine = suggested
-    place = re.search(r"\bfrom (?:the )?([a-z][a-z &'-]{1,48}?\s+\d{1,3})\b", q)
     f = dict(
         is_open=True,
         limit=8,

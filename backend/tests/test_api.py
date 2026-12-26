@@ -336,7 +336,10 @@ async def test_agent_and_mcp_boundaries(client, monkeypatch):
     assert (await client.post("agent", json={"text": "dosa"})).status_code == 401
     await setup(client)
     monkeypatch.setattr(settings, "gemini_api_key", SecretStr(""))
-    assert (await client.post("agent", json={"text": "dosa"})).status_code == 503
+    local = await client.post("agent", json={"text": "dosa"})
+    assert local.status_code == 200
+    assert local.json()["total"] > 0
+    assert all(row["city"] == "Bengaluru" and row["is_open"] for row in local.json()["items"])
     assert (await client.get("cart")).json()["total"] == 343
 
     async def extract(state):
