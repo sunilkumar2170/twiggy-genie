@@ -10,7 +10,6 @@ from app.agent.chat import turn
 from app.agent.discovery import discover
 from app.agent.history import forget, habits, thread, threads, transcript
 from app.api.dependencies.auth import bearer, current, optional
-from app.core.config import settings
 from app.database.db import Session
 from app.mcp_server.tools import registry
 from app.schemas.requests import Input
@@ -80,8 +79,6 @@ async def chat(data: Chat, uid=Depends(agent_user)):
 
 @router.post("/agent", response_model=Page[Restaurant])
 async def agent(data: Prompt, uid=Depends(agent_user)):
-    if not settings.gemini_api_key.get_secret_value():
-        raise HTTPException(503, "Genie needs GEMINI_API_KEY. Catalogue search is available.")
     try:
         return await discover(registry(uid), data.text)
     except Exception as exc:

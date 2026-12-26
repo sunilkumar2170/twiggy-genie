@@ -40,6 +40,29 @@ async def test_graph_uses_sdk(monkeypatch):
     assert result["requested"] == {"max_price": 300, "is_open": True}
 
 
+async def test_agent_without_model(monkeypatch):
+    from uuid import uuid4
+
+    from mcp.server.mcpserver import MCPServer
+
+    from app.api.routes import agent
+
+    monkeypatch.setattr(settings, "gemini_enabled", False)
+    monkeypatch.setattr(settings, "gemini_api_key", SecretStr(""))
+    server = MCPServer("Test")
+    monkeypatch.setattr(agent, "registry", lambda uid: server)
+
+    @server.tool(structured_output=True)
+    async def search_restaurants(filters: dict) -> dict[str, object]:
+        return {"requested": filters}
+
+    response = await agent.agent(agent.Prompt(text="quick veg dosa under 250 without peanuts"), uuid4())
+    filters = response["requested"]
+    assert filters["dish_name"] == "dosa" and filters["max_price"] == 250
+    assert filters["diet"] == "veg" and "peanut" in filters["allergens"]
+    assert filters["sort"] == "eta" and filters["is_open"]
+
+
 async def test_registry():
     from uuid import uuid4
 

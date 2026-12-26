@@ -177,9 +177,12 @@ async def parse(state: State):
 
 async def discover(server, text: str, intent_id: int | None = None):
     async def retrieve(state):
-        result = await call(
-            server, "search_restaurants", {"filters": state["filters"] | {"is_open": True}}
-        )
+        filters = state["filters"]
+        if state.get("provider") == "local":
+            from app.agent.vocabulary import grounded, spoken_text
+
+            filters = grounded(spoken_text(state["text"]), filters)
+        result = await call(server, "search_restaurants", {"filters": filters | {"is_open": True}})
         if result.is_error or result.structured_content is None:
             raise RuntimeError("Catalogue tool failed")
         return {"matches": result.structured_content}
