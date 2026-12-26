@@ -81,3 +81,17 @@ it("blocks cross-origin writes", async () => {
   );
   expect(response.status).toBe(403);
 });
+
+it("forwards order events without proxy buffering or transformation", async () => {
+  const body = 'data: {"status":"ACCEPTED"}\n\n';
+  vi.stubGlobal(
+    "fetch",
+    vi.fn().mockResolvedValue(
+      new Response(body, { headers: { "Content-Type": "text/event-stream" } }),
+    ),
+  );
+  const response = await GET(new NextRequest(origin + "/api/orders/1/stream"));
+  expect(response.headers.get("Cache-Control")).toBe("no-store, no-transform");
+  expect(response.headers.get("X-Accel-Buffering")).toBe("no");
+  expect(await response.text()).toBe(body);
+});

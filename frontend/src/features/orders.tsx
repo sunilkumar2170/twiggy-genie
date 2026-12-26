@@ -1,6 +1,6 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { useQueryClient, useMutation } from "@tanstack/react-query";
+import { useQuery, useQueryClient, useMutation } from "@tanstack/react-query";
 import Link from "next/link";
 
 import { Button } from "@/components/ui/button";
@@ -187,12 +187,31 @@ export function History({ id }: { id?: string }) {
   const client = useQueryClient();
   const orders = useData<Cart[]>("/orders", !id);
   const path = "/orders/" + id;
-  const { data: o, error } = useData<Cart>(path, !!id);
+  const { data: o, error } = useQuery({
+    queryKey: [path],
+    queryFn: () => api<Cart>(path),
+    enabled: !!id,
+    retry: false,
+    // Some proxies delay stream events. Keep tracking until a terminal state.
+    refetchInterval: ({ state }) =>
+      state.data && !["DELIVERED", "CANCELLED"].includes(state.data.status)
+        ? 6000
+        : false,
+    structuralSharing: (previous, next) => {
+      const before = previous as Cart | undefined;
+      const after = next as Cart;
+      // An older event or HTTP response can arrive after a newer one.
+      return (before?.history?.length ?? 0) > (after.history?.length ?? 0)
+        ? before
+        : after;
+    },
+  });
+  const finished = o?.status === "DELIVERED" || o?.status === "CANCELLED";
   const action = useAction();
   const router = useRouter();
   const [offline, set] = useState(false);
   useEffect(() => {
-    if (!id) return;
+    if (!id || finished) return;
     const es = new EventSource("/api" + path + "/stream");
     es.onmessage = (e) => {
       const order: Cart = JSON.parse(e.data);
@@ -202,11 +221,11 @@ export function History({ id }: { id?: string }) {
     };
     es.onerror = () => set(true);
     return () => es.close();
-  }, [client, id, path]);
+  }, [client, id, path, finished]);
   return (
     <div className="compact stack">
       <h2>{id ? "Track order" : "Order history"}</h2>
-      {offline && <p>Reconnecting to live updates…</p>}
+      {offline && !finished && <p>Reconnecting to live updates…</p>}
       {(error || orders.error || action.error) && (
         <p role="alert">{(error || orders.error || action.error)?.message}</p>
       )}

@@ -139,7 +139,12 @@ async function handle(req: NextRequest) {
         });
       else response.cookies.delete("tg-refresh");
     }
-    response.headers.set("Cache-Control", "no-store");
+    if (response.headers.get("content-type")?.startsWith("text/event-stream")) {
+      response.headers.set("Cache-Control", "no-store, no-transform");
+      response.headers.set("X-Accel-Buffering", "no");
+    } else {
+      response.headers.set("Cache-Control", "no-store");
+    }
     return response;
   } catch {
     const failed = NextResponse.json(
